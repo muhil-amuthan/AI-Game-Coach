@@ -1,5 +1,14 @@
 <div align="center">
 
+> **In one minute:** A full-stack game-coaching web app with a Flask API, account and guest flows, game-specific coaching, chat history and an optional Gemini integration.
+>
+> **Who this is for:** Gamers and developers exploring AI-assisted coaching and full-stack Flask applications.
+>
+> **Quick start:** Start the Flask backend and serve the static frontend; configure `GEMINI_API_KEY` only when using Gemini responses.
+>
+> **Explore:** Start with the features and workflow below, then follow the setup instructions before running the project.
+
+
 # 🎮 AI Game Coach
 
 **An AI-powered strategy assistant that analyzes your gameplay and tells you exactly what to improve in your next session.**
