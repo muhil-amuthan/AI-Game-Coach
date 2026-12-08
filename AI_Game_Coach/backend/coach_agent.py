@@ -1,8 +1,11 @@
 import os
 import logging
+import logging
 from dotenv import load_dotenv
 
 load_dotenv()
+
+logger = logging.getLogger(__name__)
 
 logger = logging.getLogger(__name__)
 
@@ -222,6 +225,7 @@ def get_coach_response(
 
     except Exception as e:
         error_message = str(e)
+        logger.exception("AI coach response generation failed")
 
         # Handle specific API errors gracefully
         if "API_KEY_INVALID" in error_message:
@@ -236,7 +240,6 @@ def get_coach_response(
         return {
             "success": False,
             "response": user_error,
-            "error": error_message,
             "game_type": game_type,
             "session_id": session_id
         }
