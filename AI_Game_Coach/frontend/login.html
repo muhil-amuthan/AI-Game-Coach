@@ -830,7 +830,7 @@
         clearAlerts();
 
         const username = document.getElementById("login-username").value.trim();
-        const password = document.getElementById("login-password").value.trim();
+        const password = document.getElementById("login-password").value;
         const remember = document.getElementById("remember-me").checked;
 
         if (!username || !password) {
@@ -889,8 +889,8 @@
 
         const username = document.getElementById("reg-username").value.trim();
         const email    = document.getElementById("reg-email").value.trim();
-        const password = document.getElementById("reg-password").value.trim();
-        const confirm  = document.getElementById("reg-confirm").value.trim();
+        const password = document.getElementById("reg-password").value;
+        const confirm  = document.getElementById("reg-confirm").value;
 
         // Client-side validation
         if (!username || !email || !password || !confirm) {
