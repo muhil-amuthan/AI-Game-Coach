@@ -169,7 +169,7 @@ def login():
             return jsonify({"success": False, "message": "Invalid JSON body."}), 400
 
         username = data.get("username", "").strip().lower()
-        password = data.get("password", "").strip()
+        password = data.get("password", "")
 
         if not username or not isinstance(password, str) or not password:
             return jsonify({
