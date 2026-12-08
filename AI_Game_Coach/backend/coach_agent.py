@@ -127,11 +127,8 @@ GAME_PROMPTS = {
         Be encouraging, specific, and practical in all responses."""
 }
 
-# ─────────────────────────────────────────────
-#  Conversation history storage (in-memory)
-# ─────────────────────────────────────────────
-# In production, use Redis or a database
-conversation_histories = {}
+# Conversation context is stored in SQLite for restart and multi-worker safety.
+import database as db
 
 
 def get_coach_response(
@@ -174,21 +171,13 @@ def get_coach_response(
                 system_instruction=system_prompt
             )
 
-            # ── Manage conversation history ───────────────────────
-            if session_id not in conversation_histories:
-                conversation_histories[session_id] = []
-
-            history = conversation_histories[session_id]
-
-            # Start or continue chat
+            # Restore recent context from persistent storage.
+            history = db.get_conversation_history(session_id, limit=40)
             chat = model.start_chat(history=history)
-
-            # Send message and get response
             response = chat.send_message(user_message)
             response_text = response.text
-
-            # Update history (keep last 20 exchanges to manage context)
-            conversation_histories[session_id] = chat.history[-20:]
+            if not response_text:
+                raise RuntimeError("Gemini returned an empty response.")
 
         else:
             # Simple fallback: echo + short advice using quick tips
@@ -198,21 +187,15 @@ def get_coach_response(
                 f"You said: {user_message[:400]}"
             )
 
-            # Add to conversation history as a minimal record
-            if session_id not in conversation_histories:
-                conversation_histories[session_id] = []
-            conversation_histories[session_id].append({"user": user_message, "bot": response_text})
+
 
         # ── Generate quick tips sidebar ───────────────────────────────
         quick_tips = generate_quick_tips(game_key)
 
-        # Compute message count (handles both Gemini list-of-Content and
-        # fallback list-of-dict storage shapes).
-        history = conversation_histories.get(session_id, [])
-        if history and isinstance(history[0], dict):
-            msg_count = len(history)
-        else:
-            msg_count = len(history) // 2
+        # Persist successful exchanges in both Gemini and fallback modes.
+        db.save_conversation_exchange(session_id, user_message, response_text)
+        history = db.get_conversation_history(session_id, limit=40)
+        msg_count = len(history) // 2
 
         return {
             "success": True,
@@ -318,38 +301,12 @@ def generate_quick_tips(game_type: str) -> list:
 
 
 def clear_session(session_id: str) -> bool:
-    """Clear conversation history for a session."""
-    if session_id in conversation_histories:
-        del conversation_histories[session_id]
-        return True
-    return False
+    """Clear persisted conversation history for a session."""
+    return db.clear_conversation_history(session_id) > 0
 
 
 def get_session_stats(session_id: str) -> dict:
-    """Get statistics for a coaching session.
-
-    The conversation history uses two different storage shapes:
-      * Real Gemini path: list of `protos.Content` objects (one per turn, both
-        user and model, so 2 per exchange).
-      * Fallback path: list of `{"user": ..., "bot": ...}` dicts (1 per turn).
-    We normalise both to the number of user messages.
-    """
-    if session_id not in conversation_histories:
-        return {"message_count": 0, "session_active": False}
-
-    history = conversation_histories[session_id]
-    if not history:
-        return {"message_count": 0, "session_active": False, "history_length": 0}
-
-    if isinstance(history[0], dict):
-        # Fallback format: one dict per turn
-        message_count = len(history)
-    else:
-        # Gemini format: alternating user/model → 2 entries per turn
-        message_count = len(history) // 2
-
-    return {
-        "message_count": message_count,
-        "session_active": True,
-        "history_length": len(history)
-    }
+    """Return statistics from persistent conversation history."""
+    history = db.get_conversation_history(session_id, limit=40)
+    return {"message_count": len(history) // 2, "session_active": bool(history),
+            "history_length": len(history)}
