@@ -1093,6 +1093,7 @@
                  || sessionStorage.getItem("username") || "Player";
         isGuest   = sessionStorage.getItem("isGuest") === "true";
         sessionId = sessionStorage.getItem("sessionId") || "";
+        guestMsgsLeft = Number(sessionStorage.getItem("guestMsgsLeft") || 5);
 
         // If not logged in and not guest, redirect to login
         if (!authToken && !isGuest) {
@@ -1247,6 +1248,10 @@
                 });
                 data = await res.json();
 
+                if (!res.ok && !data.limit_reached) {
+                    throw new Error(data.message || "Guest request failed (" + res.status + ")");
+                }
+
                 if (data.limit_reached) {
                     showTyping(false);
                     showToast("Guest limit reached! Redirecting to register...", "error");
@@ -1255,7 +1260,10 @@
                 }
 
                 // Update sessionId if new
-                if (data.session_id) sessionId = data.session_id;
+                if (data.session_id) {
+                    sessionId = data.session_id;
+                    sessionStorage.setItem("sessionId", sessionId);
+                }
 
                 // Update guest counter
                 if (typeof data.messages_left === "number") {
@@ -1263,6 +1271,7 @@
                 } else {
                     guestMsgsLeft = Math.max(0, guestMsgsLeft - 1);
                 }
+                sessionStorage.setItem("guestMsgsLeft", String(guestMsgsLeft));
                 document.getElementById("msgs-left").textContent = guestMsgsLeft;
 
             } else {
@@ -1302,7 +1311,7 @@
         } catch (err) {
             showTyping(false);
             appendMessage("ai",
-                "⚠️ Cannot connect to the server. Make sure the backend is running on port 5000.");
+                "⚠️ " + (err.message || "Cannot connect to the server. Please try again."));
         } finally {
             isSending = false;
             setSendLoading(false);
