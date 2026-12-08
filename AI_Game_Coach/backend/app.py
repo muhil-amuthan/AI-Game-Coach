@@ -58,7 +58,7 @@ CORS(
     resources={r"/api/*": {"origins": allowed_origins}},
     allow_headers=["Content-Type", "Authorization"],
     methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    supports_credentials=True
+    supports_credentials=False
 )
 
 jwt = JWTManager(app)
@@ -92,13 +92,18 @@ def index():
 def register():
     """Register a new user with persistent database storage."""
     try:
-        data = request.get_json()
-        if not data:
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
             return jsonify({"success": False, "message": "Invalid JSON body."}), 400
 
-        username = data.get("username", "").strip().lower()
-        password = data.get("password", "")
-        email    = data.get("email", "").strip().lower()
+        username_value = data.get("username")
+        email_value = data.get("email")
+        password = data.get("password")
+        if not isinstance(username_value, str) or not isinstance(email_value, str) or not isinstance(password, str):
+            return jsonify({"success": False, "message": "Username, email, and password must be text."}), 400
+
+        username = username_value.strip().lower()
+        email = email_value.strip().lower()
 
         # ── Validation ────────────────────────────────────────────────
         if not username or not password or not email:
@@ -163,12 +168,16 @@ def register():
 def login():
     """Login an existing user."""
     try:
-        data = request.get_json()
-        if not data:
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
             return jsonify({"success": False, "message": "Invalid JSON body."}), 400
 
-        username = data.get("username", "").strip().lower()
-        password = data.get("password", "")
+        username_value = data.get("username")
+        password = data.get("password")
+        if not isinstance(username_value, str) or not isinstance(password, str):
+            return jsonify({"success": False, "message": "Username and password must be text."}), 400
+
+        username = username_value.strip().lower()
 
         if not username or not isinstance(password, str) or not password:
             return jsonify({
