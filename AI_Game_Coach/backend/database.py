@@ -80,6 +80,21 @@ def init_db():
             )
         """)
 
+        # Gemini conversation turns survive worker restarts and are shared by workers.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS conversation_messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id TEXT NOT NULL,
+                role TEXT NOT NULL CHECK(role IN ('user', 'model')),
+                content TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+        """)
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_conversation_session_id
+            ON conversation_messages(session_id, id)
+        """)
+
         # Guest usage survives worker restarts and is shared by all workers.
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS guest_sessions (
@@ -394,3 +409,55 @@ def release_guest_message(session_id: str) -> None:
             """,
             (now, session_id)
         )
+
+
+
+# ─────────────────────────────────────────────
+# Persistent AI Conversation Memory
+# ─────────────────────────────────────────────
+def get_conversation_history(session_id: str, limit: int = 40) -> list:
+    """Load the most recent Gemini-compatible turns for a session."""
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT role, content FROM conversation_messages
+            WHERE session_id = ? ORDER BY id DESC LIMIT ?
+            """,
+            (session_id, limit)
+        )
+        rows = list(reversed(cursor.fetchall()))
+        return [{"role": row["role"], "parts": [row["content"]]} for row in rows]
+
+
+def save_conversation_exchange(session_id: str, user_message: str, assistant_response: str) -> None:
+    """Persist a complete user/assistant exchange in one transaction."""
+    now = datetime.now().isoformat()
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.executemany(
+            """
+            INSERT INTO conversation_messages (session_id, role, content, created_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            [(session_id, "user", user_message, now),
+             (session_id, "model", assistant_response, now)]
+        )
+        cursor.execute(
+            """
+            DELETE FROM conversation_messages
+            WHERE session_id = ? AND id NOT IN (
+                SELECT id FROM conversation_messages
+                WHERE session_id = ? ORDER BY id DESC LIMIT 40
+            )
+            """,
+            (session_id, session_id)
+        )
+
+
+def clear_conversation_history(session_id: str) -> int:
+    """Delete persisted AI context for a session."""
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM conversation_messages WHERE session_id = ?", (session_id,))
+        return cursor.rowcount
