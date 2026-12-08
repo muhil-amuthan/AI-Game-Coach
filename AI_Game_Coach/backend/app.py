@@ -27,13 +27,16 @@ app = Flask(__name__)
 # Secret keys from environment with secure production fallbacks
 secret_key = os.getenv("SECRET_KEY")
 if not secret_key:
-    # In development, fall back; in production, advise setting SECRET_KEY
-    secret_key = "ai-game-coach-dev-secret-key-change-me-in-production-2026"
+    if os.getenv("FLASK_ENV", "production").lower() != "development":
+        raise RuntimeError("SECRET_KEY must be configured in production.")
+    secret_key = os.urandom(32).hex()
 app.secret_key = secret_key
 
 jwt_secret_key = os.getenv("JWT_SECRET_KEY")
 if not jwt_secret_key:
-    jwt_secret_key = "jwt-dev-secret-key-change-me-in-production-2026-32bytes"
+    if os.getenv("FLASK_ENV", "production").lower() != "development":
+        raise RuntimeError("JWT_SECRET_KEY must be configured in production.")
+    jwt_secret_key = os.urandom(32).hex()
 app.config["JWT_SECRET_KEY"] = jwt_secret_key
 app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(hours=24)
 
@@ -94,7 +97,7 @@ def register():
             return jsonify({"success": False, "message": "Invalid JSON body."}), 400
 
         username = data.get("username", "").strip().lower()
-        password = data.get("password", "").strip()
+        password = data.get("password", "")
         email    = data.get("email", "").strip().lower()
 
         # ── Validation ────────────────────────────────────────────────
@@ -110,7 +113,7 @@ def register():
                 "message": "Username must be at least 3 characters."
             }), 400
 
-        if len(password) < 6:
+        if not isinstance(password, str) or len(password) < 6:
             return jsonify({
                 "success": False,
                 "message": "Password must be at least 6 characters."
@@ -168,7 +171,7 @@ def login():
         username = data.get("username", "").strip().lower()
         password = data.get("password", "").strip()
 
-        if not username or not password:
+        if not username or not isinstance(password, str) or not password:
             return jsonify({
                 "success": False,
                 "message": "Username and password are required."
@@ -373,8 +376,10 @@ def clear_chat():
     """Clear conversation history."""
     username = get_jwt_identity()
     clear_session(f"session_{username}")
+    deleted_messages = db.clear_user_history(username)
     return jsonify({
         "success": True,
+        "deleted_messages": deleted_messages,
         "message": "Conversation cleared. Starting fresh! 🔄"
     }), 200
 
