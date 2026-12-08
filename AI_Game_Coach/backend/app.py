@@ -210,7 +210,6 @@ def login():
         return jsonify({
             "success": False,
             "message": "Login failed. Please try again.",
-            "error": str(e)
         }), 500
 
 
@@ -318,7 +317,6 @@ def chat():
         return jsonify({
             "success": False,
             "message": "Coach request failed. Please try again.",
-            "error": str(e)
         }), 500
 
 
@@ -365,7 +363,6 @@ def chat_guest():
         return jsonify({
             "success": False,
             "message": "Coach request failed.",
-            "error": str(e)
         }), 500
 
 
