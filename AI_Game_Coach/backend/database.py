@@ -80,6 +80,16 @@ def init_db():
             )
         """)
 
+        # Guest usage survives worker restarts and is shared by all workers.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS guest_sessions (
+                session_id TEXT PRIMARY KEY,
+                message_count INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+        """)
+
         # Indexes for fast querying
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_users_username ON users(username)")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)")
@@ -326,3 +336,43 @@ def clear_user_history(username: str) -> int:
         cursor = conn.cursor()
         cursor.execute("DELETE FROM chat_logs WHERE username = ?", (username,))
         return cursor.rowcount
+
+
+def get_guest_message_count(session_id: str) -> int:
+    """Return the persisted message count for a guest session."""
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT message_count FROM guest_sessions WHERE session_id = ?",
+            (session_id,)
+        )
+        row = cursor.fetchone()
+        return int(row["message_count"]) if row else 0
+
+
+def increment_guest_message_count(session_id: str) -> int:
+    """Atomically increment and return a guest session's message count."""
+    now = datetime.now().isoformat()
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            INSERT OR IGNORE INTO guest_sessions
+                (session_id, message_count, created_at, updated_at)
+            VALUES (?, 0, ?, ?)
+            """,
+            (session_id, now, now)
+        )
+        cursor.execute(
+            """
+            UPDATE guest_sessions
+            SET message_count = message_count + 1, updated_at = ?
+            WHERE session_id = ?
+            """,
+            (now, session_id)
+        )
+        cursor.execute(
+            "SELECT message_count FROM guest_sessions WHERE session_id = ?",
+            (session_id,)
+        )
+        return int(cursor.fetchone()["message_count"])
