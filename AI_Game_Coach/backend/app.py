@@ -124,6 +124,12 @@ def register():
                 "message": "Password must be at least 6 characters."
             }), 400
 
+        if len(password.encode("utf-8")) > 72:
+            return jsonify({
+                "success": False,
+                "message": "Password must be no longer than 72 UTF-8 bytes."
+            }), 400
+
         if "@" not in email:
             return jsonify({
                 "success": False,
@@ -183,6 +189,12 @@ def login():
             return jsonify({
                 "success": False,
                 "message": "Username and password are required."
+            }), 400
+
+        if len(password.encode("utf-8")) > 72:
+            return jsonify({
+                "success": False,
+                "message": "Password is too long."
             }), 400
 
         user = db.get_user(username)
