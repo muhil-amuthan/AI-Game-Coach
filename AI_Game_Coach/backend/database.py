@@ -350,8 +350,8 @@ def get_guest_message_count(session_id: str) -> int:
         return int(row["message_count"]) if row else 0
 
 
-def increment_guest_message_count(session_id: str) -> int:
-    """Atomically increment and return a guest session's message count."""
+def consume_guest_message(session_id: str, limit: int = 5) -> int | None:
+    """Atomically reserve one guest message; return the new count or None at the limit."""
     now = datetime.now().isoformat()
     with get_db_connection() as conn:
         cursor = conn.cursor()
@@ -367,12 +367,30 @@ def increment_guest_message_count(session_id: str) -> int:
             """
             UPDATE guest_sessions
             SET message_count = message_count + 1, updated_at = ?
-            WHERE session_id = ?
+            WHERE session_id = ? AND message_count < ?
             """,
-            (now, session_id)
+            (now, session_id, limit)
         )
+        if cursor.rowcount == 0:
+            return None
         cursor.execute(
             "SELECT message_count FROM guest_sessions WHERE session_id = ?",
             (session_id,)
         )
         return int(cursor.fetchone()["message_count"])
+
+
+def release_guest_message(session_id: str) -> None:
+    """Return a reserved guest message when the AI request fails."""
+    now = datetime.now().isoformat()
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            UPDATE guest_sessions
+            SET message_count = CASE WHEN message_count > 0 THEN message_count - 1 ELSE 0 END,
+                updated_at = ?
+            WHERE session_id = ?
+            """,
+            (now, session_id)
+        )
