@@ -316,3 +316,13 @@ def check_db_health() -> bool:
             return cursor.fetchone() is not None
     except Exception:
         return False
+
+
+
+def clear_user_history(username: str) -> int:
+    """Delete persisted chat messages for one user and return the deleted count."""
+    username = username.lower().strip()
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM chat_logs WHERE username = ?", (username,))
+        return cursor.rowcount
