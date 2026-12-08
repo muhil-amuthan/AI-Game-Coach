@@ -427,6 +427,38 @@ def get_conversation_history(session_id: str, limit: int = 40) -> list:
             (session_id, limit)
         )
         rows = list(reversed(cursor.fetchall()))
+
+        # Upgrade older authenticated chat logs into the new context store
+        # on first use, so existing players do not lose their prior context.
+        if not rows and session_id.startswith("session_"):
+            username = session_id[len("session_"):].lower()
+            cursor.execute(
+                """
+                SELECT message, response FROM chat_logs
+                WHERE username = ? ORDER BY id DESC LIMIT 20
+                """,
+                (username,)
+            )
+            legacy_turns = list(reversed(cursor.fetchall()))
+            now = datetime.now().isoformat()
+            for turn in legacy_turns:
+                cursor.executemany(
+                    """
+                    INSERT INTO conversation_messages (session_id, role, content, created_at)
+                    VALUES (?, ?, ?, ?)
+                    """,
+                    [
+                        (session_id, "user", turn["message"], now),
+                        (session_id, "model", turn["response"], now)
+                    ]
+                )
+            rows = []
+            for turn in legacy_turns:
+                rows.extend([
+                    {"role": "user", "content": turn["message"]},
+                    {"role": "model", "content": turn["response"]}
+                ])
+
         return [{"role": row["role"], "parts": [row["content"]]} for row in rows]
 
 
