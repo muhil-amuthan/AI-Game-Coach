@@ -5,7 +5,7 @@ from flask_jwt_extended import (
     jwt_required, get_jwt_identity
 )
 from flask_bcrypt import Bcrypt
-from coach_agent import get_coach_response, clear_session, get_session_stats
+from coach_agent import get_coach_response, clear_session
 import database as db
 from dotenv import load_dotenv
 import os
@@ -363,9 +363,9 @@ def chat_guest():
         if len(message) > 1000:
             return jsonify({"success": False, "message": "Message too long. Max 1000 characters."}), 400
 
-        # Check guest message limit
-        stats = get_session_stats(session_id)
-        if stats["message_count"] >= 5:
+        # Check the persisted guest limit (shared across backend workers).
+        guest_message_count = db.get_guest_message_count(session_id)
+        if guest_message_count >= 5:
             return jsonify({
                 "success": False,
                 "message": "Guest limit reached (5 messages). Please register for unlimited coaching!",
@@ -379,8 +379,10 @@ def chat_guest():
             username="Player"
         )
 
-        result["session_id"]      = session_id
-        result["messages_left"]   = max(0, 5 - result.get("message_count", 0))
+        result["session_id"] = session_id
+        if result.get("success"):
+            guest_message_count = db.increment_guest_message_count(session_id)
+        result["messages_left"] = max(0, 5 - guest_message_count)
 
         return jsonify(result), 200
 
