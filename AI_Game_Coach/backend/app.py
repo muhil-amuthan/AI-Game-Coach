@@ -156,7 +156,6 @@ def register():
         return jsonify({
             "success": False,
             "message": "Registration failed. Please try again.",
-            "error": str(e)
         }), 500
 
 
