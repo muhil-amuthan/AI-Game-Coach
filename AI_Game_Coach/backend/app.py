@@ -239,7 +239,7 @@ def login():
 def logout():
     """Logout user (clear their active session history)."""
     username = get_jwt_identity()
-    clear_session(f"session_{username}")
+    # Keep saved coaching context when a player logs out.
     return jsonify({
         "success": True,
         "message": "Logged out successfully."
