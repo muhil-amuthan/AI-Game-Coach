@@ -286,12 +286,17 @@ def chat():
     """Main coaching chat endpoint (authenticated)."""
     try:
         username  = get_jwt_identity()
-        data      = request.get_json()
-        if not data:
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
             return jsonify({"success": False, "message": "Invalid JSON body."}), 400
 
-        message   = data.get("message", "").strip()
-        game_type = data.get("game_type", "general").strip().lower()
+        message_value = data.get("message")
+        game_value = data.get("game_type", "general")
+        if not isinstance(message_value, str) or not isinstance(game_value, str):
+            return jsonify({"success": False, "message": "Message and game type must be text."}), 400
+
+        message = message_value.strip()
+        game_type = game_value.strip().lower()
         session_id = f"session_{username}"
 
         if not message:
@@ -333,19 +338,30 @@ def chat():
 def chat_guest():
     """Guest chat endpoint (no auth, limited to 5 messages)."""
     try:
-        data       = request.get_json()
-        if not data:
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
             return jsonify({"success": False, "message": "Invalid JSON body."}), 400
 
-        message    = data.get("message", "").strip()
-        game_type  = data.get("game_type", "general").strip().lower()
-        session_id = data.get("session_id", str(uuid.uuid4()))
+        message_value = data.get("message")
+        game_value = data.get("game_type", "general")
+        session_value = data.get("session_id", str(uuid.uuid4()))
+        if not isinstance(message_value, str) or not isinstance(game_value, str) or not isinstance(session_value, str):
+            return jsonify({"success": False, "message": "Message, game type, and session ID must be text."}), 400
+
+        message = message_value.strip()
+        game_type = game_value.strip().lower()
+        session_id = session_value.strip()
+        if not session_id or len(session_id) > 128:
+            return jsonify({"success": False, "message": "Invalid guest session ID."}), 400
 
         if not message:
             return jsonify({
                 "success": False,
                 "message": "Message cannot be empty."
             }), 400
+
+        if len(message) > 1000:
+            return jsonify({"success": False, "message": "Message too long. Max 1000 characters."}), 400
 
         # Check guest message limit
         stats = get_session_stats(session_id)
