@@ -1,19 +1,12 @@
 <div align="center">
 
-> **In one minute:** A full-stack game-coaching web app with a Flask API, account and guest flows, game-specific coaching, chat history and an optional Gemini integration.
->
-> **Who this is for:** Gamers and developers exploring AI-assisted coaching and full-stack Flask applications.
->
-> **Quick start:** Start the Flask backend and serve the static frontend; configure `GEMINI_API_KEY` only when using Gemini responses.
->
-> **Explore:** Start with the features and workflow below, then follow the setup instructions before running the project.
-
-
 # 🎮 AI Game Coach
 
-**An AI-powered strategy assistant that analyzes your gameplay and tells you exactly what to improve in your next session.**
+**Your personal AI-powered gaming coach.**
 
-A full-stack web app with a Flask + JWT backend and a neon-styled static frontend. Choose your game (Chess, FPS, MOBA, RPG, Racing, RTS, Fighting, Puzzle…), chat with a game-specific AI coach, and get personalized tips backed by Gemini (with a graceful local fallback when no API key is configured).
+Get practical, game-aware advice, build better habits, and keep your coaching conversations available between visits.
+
+[Features](#-features) · [Tech Stack](#-tech-stack) · [Run Locally](#-run-locally) · [Deployment](#-deployment) · [API](#-api-reference)
 
 </div>
 
@@ -21,294 +14,246 @@ A full-stack web app with a Flask + JWT backend and a neon-styled static fronten
 
 ## ✨ Features
 
-- 🤖 **Game-aware AI coach** – Custom system prompts for 8 game categories plus a general mode
-- 🧑‍💻 **Auth + Guest mode** – JWT-secured accounts, with a 5-message guest trial for visitors
-- 💬 **Persistent chat history** – Per-user conversation memory using Gemini's chat API
-- 💡 **Quick tips sidebar** – Static, game-specific advice served from the API
-- 🏆 **Leaderboard** – Ranks users by messages sent
-- 📊 **Profile & stats** – Tracks sessions, messages sent, favorite game, and rank points
-- 🌐 **CORS-enabled API** – Drop-in compatible with any frontend
-- 🛟 **Graceful fallback** – Works fully end-to-end even without a `GEMINI_API_KEY`
+- **Game-aware coaching** for Chess, FPS, MOBA, RPG, Racing, Strategy, Fighting, Puzzle, and General gaming.
+- **Gemini integration** configured through environment variables, with a built-in fallback response when no API key is available.
+- **Account and guest access** with JWT-protected user routes and a five-message guest allowance per session.
+- **Persistent accounts and chat logs** stored in SQLite.
+- **Conversation context** saved in SQLite so recent AI context can be restored after a backend process restarts. The coach keeps up to 20 exchanges (40 messages) per session.
+- **Legacy history migration** that imports a user's recent saved chat logs into the conversation context when needed.
+- **Quick tips** tailored to the selected game.
+- **Profile statistics and leaderboard** backed by the database.
+- **Clear Chat** to delete the selected user's saved chat history and AI conversation context.
 
 ---
 
 ## 🧰 Tech Stack
 
-| Layer    | Technology                                                 |
-|----------|------------------------------------------------------------|
-| Backend  | Python 3.10+, Flask 3, Flask-JWT-Extended, Flask-Bcrypt, Flask-CORS |
-| AI       | Google Gemini 1.5 Flash (`google-generativeai`) with local-rule fallback |
-| Frontend | Vanilla HTML / CSS / JavaScript (no build step)            |
-| Data     | In-memory dictionaries (swap for Redis / a real DB in prod)|
+| Layer | Technology |
+|---|---|
+| Backend | Python 3.10+, Flask 3 |
+| Authentication | Flask-JWT-Extended, Flask-Bcrypt |
+| AI | Google Gemini (google-generativeai) |
+| Database | SQLite (sqlite3) |
+| Frontend | HTML, CSS, JavaScript |
+| Deployment | Render (backend), Vercel (frontend) |
 
 ---
 
 ## 📁 Project Structure
 
-```
-AI_Game_Coach/
-├── backend/
-│   ├── app.py              # Flask API: auth, chat, profile, history, leaderboard
-│   ├── coach_agent.py      # Gemini-powered coaching agent + per-game tip DB
-│   ├── requirements.txt
-│   └── .env.example        # Copy to .env and fill in real keys
-├── frontend/
-│   ├── assets/
-│   │   └── game-bg.jpg.jpeg
-│   ├── index.html          # Landing page
-│   ├── login.html          # Login / Register / Guest entry
-│   ├── dashboard.html      # Chat-based coaching dashboard
-│   └── style.css
-├── .gitignore
+~~~text
+AI-Game-Coach/
+├── AI_Game_Coach/
+│   ├── backend/
+│   │   ├── app.py
+│   │   ├── coach_agent.py
+│   │   ├── database.py
+│   │   ├── requirements.txt
+│   │   └── .env.example
+│   └── frontend/
+│       ├── index.html
+│       ├── login.html
+│       ├── dashboard.html
+│       └── assets/
+├── render.yaml
+├── vercel.json
 └── README.md
-```
+~~~
 
 ---
 
-## 🚀 Quick Start
+## 🚀 Run Locally
 
-You need **Python 3.10+** installed. A `GEMINI_API_KEY` is **optional** — without it the backend uses a deterministic local response so you can demo the full flow.
+### 1. Clone the repository
 
-### 1. Clone & enter the project
-```bash
+~~~bash
 git clone https://github.com/muhil-amuthan/AI-Game-Coach.git
 cd AI-Game-Coach
-```
+~~~
 
-### 2. Backend
-```bash
+The active development branch is **development**:
+
+~~~bash
+git switch development
+~~~
+
+### 2. Set up the backend
+
+~~~bash
 cd AI_Game_Coach/backend
+python -m venv .venv
+~~~
 
-# Create & activate a virtual environment
-python3 -m venv .venv
-source .venv/bin/activate              # Windows: .venv\Scripts\activate
+Activate the virtual environment:
 
-# Install dependencies
+**Windows (PowerShell):**
+~~~powershell
+.venv\Scripts\Activate.ps1
+~~~
+
+**macOS / Linux:**
+~~~bash
+source .venv/bin/activate
+~~~
+
+Install dependencies:
+
+~~~bash
 pip install -r requirements.txt
+~~~
 
-# (Optional) configure environment variables
-cp .env.example .env                   # then edit .env to add your Gemini key
+### 3. Configure environment variables
 
-# Start the server
+Copy **.env.example** to **.env** and set your local values.
+
+At minimum, use unique development secrets for:
+
+- **SECRET_KEY**
+- **JWT_SECRET_KEY**
+
+To enable Gemini responses, add your API key:
+
+- **GEMINI_API_KEY**
+- **GEMINI_MODEL** (defaults to **gemini-3.6-flash** in the current code)
+
+Get an API key from [Google AI Studio](https://aistudio.google.com/app/apikey).
+
+Do not commit your real **.env** file or API keys. The repository's **.gitignore** excludes environment files while keeping **.env.example**.
+
+### 4. Start the backend
+
+~~~bash
 python app.py
-```
-The API will be listening on **http://localhost:5000** and you should see:
+~~~
 
-```
-🎮 AI Game Coach Backend Starting...
-📡 API running at: http://localhost:5000
-🔑 JWT Authentication: Enabled
-🤖 Gemini AI: Connected       # or "fallback mode" if no key
-```
+The API runs at **http://localhost:5000**.
 
-### 3. Frontend
-Open a new terminal:
-```bash
+Check the health endpoint:
+
+~~~text
+http://localhost:5000/api/health
+~~~
+
+### 5. Start the frontend
+
+Open a second terminal:
+
+~~~bash
 cd AI_Game_Coach/frontend
-python3 -m http.server 8080
-```
-Now visit **http://localhost:8080** in your browser.
+python -m http.server 8080
+~~~
 
-> **Frontend API Connection:** The frontend automatically connects to `http://localhost:5000/api` during local development, and to your deployed Render URL in production. You can also click **⚙️ Configure API URL** anytime in the login/dashboard UI to switch environments on the fly.
-
----
-
-## 🌐 Deploy to Render (Backend) & Vercel (Frontend)
-
-This repository is pre-configured with **`render.yaml`** (for Render Blueprints) and **`vercel.json`** (for Vercel Edge Hosting).
-
-```
-                      ┌──────────────────────────────────────┐
-                      │          Vercel (Frontend)           │
-                      │  https://your-game-coach.vercel.app  │
-                      └──────────────────┬───────────────────┘
-                                         │
-                                         │ HTTPS / REST API
-                                         ▼
-                      ┌──────────────────────────────────────┐
-                      │           Render (Backend)           │
-                      │ https://ai-game-coach.onrender.com   │
-                      │            [Flask + JWT]             │
-                      └──────────────────┬───────────────────┘
-                                         │
-                                         ▼
-                                  Google Gemini API
-```
+Visit **http://localhost:8080** in your browser. If you deploy the frontend and backend separately, configure the frontend to use your deployed backend API URL.
 
 ---
 
-### Step 1: Deploy the Backend on Render
+## 🌐 Deployment
 
-You can deploy the backend using Render's Blueprint or as a standard Web Service.
+### Backend — Render
 
-#### Option A: 1-Click Blueprint (Recommended)
-1. Push this repository to your GitHub account.
-2. Log in to [Render Dashboard](https://dashboard.render.com/).
-3. Click **New +** → **Blueprint**.
-4. Connect your GitHub repository.
-5. Render detects `render.yaml` automatically and configures:
-   - **Runtime:** Python 3.11
-   - **Plan:** Free
-   - **Build Command:** `pip install -r requirements.txt`
-   - **Start Command:** `gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120`
-   - **Health Check Path:** `/api/health`
-6. Under **Environment Variables**, provide your `GEMINI_API_KEY` (optional, for Gemini AI) and your `FRONTEND_URL` (your Vercel URL once created).
-7. Click **Apply**.
-8. Once deployed, copy your backend URL (e.g., `https://ai-game-coach-backend-xxxx.onrender.com`).
-9. Verify by opening `https://<your-render-url>/api/health` in your browser. It should return `{"status":"online", ...}`.
+This repository includes a **render.yaml** Blueprint configuration.
 
-#### Option B: Manual Web Service
-1. In Render Dashboard, click **New +** → **Web Service**.
-2. Select your repository.
-3. Configure the settings:
-   - **Root Directory:** `AI_Game_Coach/backend`
-   - **Runtime:** `Python 3`
-   - **Build Command:** `pip install -r requirements.txt`
-   - **Start Command:** `gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120`
-   - **Plan:** Free
-4. Under **Advanced** → **Health Check Path**, enter: `/api/health`
-5. Under **Environment Variables**, add:
-   - `FLASK_ENV` = `production`
-   - `SECRET_KEY` = `(generate a random 64-char string)`
-   - `JWT_SECRET_KEY` = `(generate a random 64-char string)`
-   - `CORS_ORIGINS` = `*`
-   - `GEMINI_API_KEY` = `(your Google Gemini API key)`
-6. Click **Create Web Service**.
+1. Open [Render](https://render.com/) and create a new Blueprint.
+2. Connect this GitHub repository and select the **development** branch if that is the branch you deploy.
+3. Review the settings detected from **render.yaml**.
+4. Add **GEMINI_API_KEY** in the Render environment settings if you want Gemini-powered responses.
+5. Deploy and check **https://YOUR-BACKEND-URL/api/health**.
 
-> **Note on Render Free Tier:** Render spins down free services after 15 minutes of inactivity. When a request arrives, it may take 30–50 seconds to wake up (cold start). The frontend has built-in detection and status messages to inform the user during wake-ups.
+The Blueprint sets the backend root directory to **AI_Game_Coach/backend** and uses Gunicorn to run the Flask app.
 
----
+**Important — SQLite hosting:** The application stores its SQLite database at **DATABASE_PATH**, or by default in **AI_Game_Coach/backend/instance/**. A hosting platform's temporary filesystem may be cleared during redeploys or restarts. Attach persistent storage and point **DATABASE_PATH** to that mounted disk, or migrate to a managed database, before relying on hosted data for long-term retention.
 
-### Step 2: Deploy the Frontend on Vercel
+### Frontend — Vercel
 
-1. Log in to [Vercel](https://vercel.com/) and click **Add New...** → **Project**.
-2. Import your GitHub repository (`AI-Game-Coach`).
-3. In **Project Settings**:
-   - **Framework Preset:** Other
-   - **Root Directory:** Leave as `./` (or select `AI_Game_Coach/frontend` — both work with the included `vercel.json` configs).
-4. Click **Deploy**.
-5. Once deployment completes, Vercel gives you a live production URL (e.g., `https://ai-game-coach-xxxx.vercel.app`).
-
----
-
-### Step 3: Connect Frontend to Backend
-
-You have two easy ways to point the frontend to your Render backend:
-
-#### Method 1: Instant In-Browser Setup (Zero Code Change)
-1. Open your live Vercel URL in your browser.
-2. Click **Login** or **Dashboard**.
-3. Click the **⚙️ Configure API URL** link at the bottom of the login card (or **⚙️ API Settings** on the dashboard sidebar).
-4. Paste your Render backend URL (e.g., `https://ai-game-coach-backend-xxxx.onrender.com`).
-5. Click **OK**. The frontend saves this to your browser storage and instantly connects!
-
-#### Method 2: Default in Code (For All Users)
-1. Open `AI_Game_Coach/frontend/config.js`.
-2. Update line 10 with your live Render backend URL:
-   ```javascript
-   const DEFAULT_PROD_API = "https://<your-render-service>.onrender.com/api";
-   ```
-3. Commit and push to GitHub:
-   ```bash
-   git add AI_Game_Coach/frontend/config.js
-   git commit -m "chore: set production Render backend URL"
-   git push origin main
-   ```
-4. Vercel will automatically redeploy with the updated URL.
+1. Import the repository into [Vercel](https://vercel.com/).
+2. Configure the project to serve the frontend in **AI_Game_Coach/frontend** (or use the repository's existing Vercel configuration).
+3. Deploy the site.
+4. Configure the frontend API URL to point to your Render backend.
+5. Confirm that the frontend origin is allowed by the backend's CORS configuration.
 
 ---
 
 ## 🔌 API Reference
 
-Base URL: `http://localhost:5000/api`
+Base URL for local development: **http://localhost:5000**
 
-| Method | Path                          | Auth   | Description                              |
-|--------|-------------------------------|--------|------------------------------------------|
-| GET    | `/api/health`                 | —      | Health check                             |
-| POST   | `/api/register`               | —      | Create a new account                     |
-| POST   | `/api/login`                  | —      | Log in, returns a JWT                    |
-| POST   | `/api/logout`                 | JWT    | Log out (clears server-side history)     |
-| GET    | `/api/user/profile`           | JWT    | Current user profile + stats             |
-| GET    | `/api/user/history`           | JWT    | Full chat history (optional `?game=`)    |
-| POST   | `/api/coach/chat`             | JWT    | Authenticated chat                       |
-| POST   | `/api/coach/chat/guest`       | —      | Guest chat (5 messages max per session)  |
-| POST   | `/api/coach/clear`            | JWT    | Clear conversation history               |
-| GET    | `/api/coach/tips/<game_type>` | —      | Quick tips for a game                    |
-| GET    | `/api/leaderboard`            | —      | Top 10 users by messages sent            |
+| Method | Endpoint | Authentication | Purpose |
+|---|---|---|---|
+| GET | /api/health | No | Backend and database health |
+| POST | /api/register | No | Create an account |
+| POST | /api/login | No | Log in and receive a JWT |
+| POST | /api/logout | JWT | Log out from the client session |
+| GET | /api/user/profile | JWT | Profile and statistics |
+| GET | /api/user/history | JWT | Saved chat logs |
+| POST | /api/coach/chat | JWT | Authenticated coaching chat |
+| POST | /api/coach/chat/guest | No | Guest coaching (five-message limit) |
+| POST | /api/coach/clear | JWT | Clear saved chat and AI context |
+| GET | /api/coach/tips/<game_type> | No | Game-specific quick tips |
+| GET | /api/leaderboard | No | Top users by messages sent |
 
-### Example: register and chat
-```bash
-# 1) Register
-curl -X POST http://localhost:5000/api/register \
-  -H "Content-Type: application/json" \
-  -d '{"username":"alice","password":"hunter22","email":"alice@example.com"}'
-# → { "access_token": "<JWT>", ... }
+### Example: health check
 
-# 2) Chat
+~~~bash
+curl http://localhost:5000/api/health
+~~~
+
+### Example: authenticated coaching request
+
+~~~bash
 curl -X POST http://localhost:5000/api/coach/chat \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer <JWT>" \
-  -d '{"message":"What opening should I play as white?","game_type":"chess"}'
-# → { "success": true, "response": "...", "quick_tips": [...], ... }
-```
+  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+  -d '{"message":"How can I improve my decision-making?","game_type":"chess"}'
+~~~
 
 ---
 
-## ⚙️ Configuration
+## ⚙️ Environment Variables
 
-All settings are read from environment variables (loaded from `.env` if present). See `backend/.env.example` for the full list.
+| Variable | Purpose |
+|---|---|
+| SECRET_KEY | Flask signing secret; required in production |
+| JWT_SECRET_KEY | JWT signing secret; required in production |
+| GEMINI_API_KEY | Optional Google Gemini API key |
+| GEMINI_MODEL | Gemini model name; current code default is gemini-3.6-flash |
+| CORS_ORIGINS | Allowed frontend origins |
+| FRONTEND_URL | Frontend URL used by deployment configuration |
+| DATABASE_PATH | Optional SQLite database file path |
+| PORT | Server port; commonly supplied by the host |
 
-| Variable         | Purpose                                          | Default                                                       |
-|------------------|--------------------------------------------------|---------------------------------------------------------------|
-| `SECRET_KEY`     | Flask session signing key                        | development fallback (≥32 bytes)                              |
-| `JWT_SECRET_KEY` | JWT signing key                                  | development fallback (≥32 bytes)                              |
-| `GEMINI_API_KEY` | Enables real Gemini responses (optional)         | unset → uses local-rule fallback that still produces a reply  |
-
-Get a Gemini key at <https://aistudio.google.com/app/apikey>.
-
----
-
-## 🛠️ Troubleshooting
-
-| Symptom                                           | Likely cause                                | Fix                                                                 |
-|---------------------------------------------------|---------------------------------------------|---------------------------------------------------------------------|
-| `Address already in use` when starting `app.py`   | Another process is on port 5000            | `lsof -i :5000` and kill it, or change the port in `app.py`        |
-| `ModuleNotFoundError: flask`                      | Dependencies not installed                  | `pip install -r requirements.txt` inside your activated venv        |
-| Frontend shows "Cannot connect to the server"     | Backend not running, or wrong API origin   | Start the backend first; check `API_BASE` in the page's JS         |
-| `InsecureKeyLengthWarning` from PyJWT             | Custom `JWT_SECRET_KEY` shorter than 32 B  | Use a longer secret in `.env`                                       |
-| Gemini answers are generic                        | `GEMINI_API_KEY` not set                    | Expected — fallback mode is deterministic. Add a key for real LLM.  |
-
----
-
-## 🧪 Verifying the Install
-
-A quick health check once both services are running:
-```bash
-curl http://localhost:5000/api/health
-# → { "status": "online", "service": "AI Game Coach API", "version": "2.0.0", ... }
-```
+See **AI_Game_Coach/backend/.env.example** for the template.
 
 ---
 
 ## 🗺️ Roadmap
 
-- [ ] Swap the in-memory store for SQLite/Postgres + SQLAlchemy
-- [ ] Persistent conversation history with search
-- [ ] Voice input for the chat
-- [ ] Streaming responses (server-sent events)
-- [ ] More game categories (Smash Bros., Rocket League, Apex…)
-- [ ] Docker Compose for one-command startup
+- [ ] Add automated backend tests for authentication, guest limits, and chat flows.
+- [ ] Add a managed database option for production deployments.
+- [ ] Add streaming AI responses.
+- [ ] Add voice input for coaching conversations.
+- [ ] Expand game categories and coaching workflows.
+- [ ] Add Docker-based local development.
+
+---
+
+## 🔐 Security Notes
+
+- Keep real API keys and production secrets out of Git.
+- Use unique, strong **SECRET_KEY** and **JWT_SECRET_KEY** values in production.
+- Restrict CORS to the frontend origins you actually use.
+- Use persistent storage for SQLite when deploying on a host with an ephemeral filesystem.
+- Never share JWT access tokens or private environment variables.
 
 ---
 
 ## 📄 License
 
-This project is provided as-is for educational and personal use. Add a `LICENSE` file if you plan to open-source it formally.
+No license file is currently included. Add a license before redistributing or accepting external contributions under specific terms.
 
 ---
 
-## 🙏 Credits
+<div align="center">
 
-- Game system prompts curated from publicly available community knowledge
-- Built with [Flask](https://flask.palletsprojects.com/) and [Google Gemini](https://aistudio.google.com/)
-- Fonts: [Orbitron](https://fonts.google.com/specimen/Orbitron) and [Rajdhani](https://fonts.google.com/specimen/Rajdhani) via Google Fonts
+**Built to help players learn, practice, and play smarter.** 🎮
+
+</div>
